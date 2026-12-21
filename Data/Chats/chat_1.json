@@ -1,0 +1,12 @@
+{
+  "ChatID": 1,
+  "UserID": 1,
+  "Title": "New Chat",
+  "ChatFile": "Data/Chats/chat_1.json",
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are a helpful assistant.\n\nUser Profile (User):\nThe user's name is User.\n\nMCP Tools Available:\n- `generate_image` (Internal MCP Server): Generate an image or photo of the requested subject using ComfyUI. Use this when the user asks for a picture, selfie, portrait, or illustration. (Args: {\"scene_description\": \"...\", \"shot_type\": \"...\"})\n- `web_search` (Internal MCP Server): Search the web for real-time facts, news, documentation, current events, or reference information. (Args: {\"query\": \"...\", \"max_results\": \"...\"})\n- `math_calculate` (Internal MCP Server): Evaluate mathematical expressions accurately. Supports arithmetic (+, -, *, /, ^), functions (sqrt, sin, cos, tan, log, ln, exp, factorial, gcd, lcm, comb, perm), statistics (mean, median, stdev, variance), variables (e.g. 'x=5; x^2 + 3*x'), and constants (pi, e, tau). (Args: {\"expression\": \"...\"})\nTo use a tool when needed, either invoke the native tool call OR include `[TOOL_CALL: {\"name\": \"<tool_name>\", \"arguments\": {...}}]` in your response. For web search, you may also use `[WEB_SEARCH: <search query>]`. For images use [GENERATE_IMAGE: <visual description>]."
+    }
+  ]
+}

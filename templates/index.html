@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>LunaChat</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+
+  <!-- Mobile Sidebar Backdrop Overlay -->
+  <div id="sidebarOverlay" class="sidebar-overlay" onclick="closeMobileSidebar()"></div>
+
+  <!-- Sidebar -->
+  <aside id="appSidebar" class="sidebar">
+    <div class="brand-bar">
+      <div class="brand-title">
+        <span class="brand-logo-orb"></span>
+        <span>LunaChat</span>
+      </div>
+      <div class="brand-right">
+        <div class="status-dots" title="Backend Service Status">
+          <span class="status-pill"><i id="llmDot" class="dot"></i>LLM</span>
+          <span class="status-pill"><i id="comfyDot" class="dot"></i>Comfy</span>
+          <span class="status-pill" onclick="openUnifiedSettings('mcp')" style="cursor:pointer;" title="MCP Servers Status"><i id="mcpDot" class="dot online"></i>MCP</span>
+        </div>
+        <button class="mobile-menu-btn close-sidebar-btn" onclick="closeMobileSidebar()" title="Close Menu" aria-label="Close Menu">&times;</button>
+      </div>
+    </div>
+
+    <!-- Chat History -->
+    <div class="chat-list-section">
+      <div class="section-header">
+        <span>Chat Sessions</span>
+        <button class="btn btn-xs btn-primary" onclick="startNewChat()">+ New Chat</button>
+      </div>
+      <div id="chatList" class="chat-list"></div>
+    </div>
+
+    <!-- User Summary Footer -->
+    <div class="sidebar-footer">
+      <div class="user-pill" onclick="openUnifiedSettings('profile')" title="Click to edit User Profile">
+        <div class="user-avatar-badge" id="userInitialBadge">U</div>
+        <div class="user-pill-meta">
+          <span id="userNameDisplay" class="user-pill-name">User</span>
+          <span class="user-pill-sub">User settings</span>
+        </div>
+      </div>
+      <button class="btn btn-sm" onclick="openUnifiedSettings()" title="Open Unified Settings">
+        <span>&#9881;</span>
+        <span>Settings</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main Chat Area -->
+  <main class="main-area">
+    <header class="chat-header">
+      <div class="header-chat-info">
+        <button class="mobile-menu-btn" onclick="toggleMobileSidebar()" title="Chats" aria-label="Open Sidebar">&#9776;</button>
+        <div id="chatTitle" class="header-chat-name">New Chat</div>
+      </div>
+
+      <div class="header-actions">
+        <button class="btn btn-settings-unified" id="unifiedSettingsBtn" onclick="openUnifiedSettings()" title="Open Unified Settings (Profile, Thinking, LLM, ComfyUI)">
+          <span class="settings-icon">&#9881;</span>
+          <span class="settings-label">Settings</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Chat Messages Viewport -->
+    <div id="messagesContainer" class="messages-container"></div>
+
+    <!-- Streamlined Composer & Expandable Image Generation Bar -->
+    <div class="composer-area">
+      <!-- Attached image preview pill (shown only when a file is staged) -->
+      <div id="attachedFileChip" class="attached-file-chip" style="display:none;">
+        <span class="attached-chip-icon">&#128247;</span>
+        <span id="attachedFileLabel" class="attached-chip-name"></span>
+        <button type="button" class="attached-chip-clear" onclick="clearAttachedImage()" title="Remove attached image">&times;</button>
+      </div>
+
+      <div class="composer-bar">
+        <button type="button" class="btn composer-tool-btn img-gen-trigger" id="btnGenContext"
+                onclick="triggerManualImage()" title="Illustrate the current conversation with ComfyUI"
+                aria-label="Illustrate the current conversation">
+          <span class="gen-btn-icon">&#10024;</span>
+          <span id="genBtnMainLabel" class="gen-btn-text">Illustrate chat</span>
+        </button>
+
+        <!-- Attach Image Button -->
+        <label class="btn composer-tool-btn attach-trigger" title="Attach an image to your message">
+          <span class="attach-icon">&#128206;</span>
+          <span class="attach-text">Attach</span>
+          <input type="file" id="attachImageInput" accept="image/*" hidden onchange="onAttachImageChanged(event)" />
+        </label>
+
+        <!-- Auto-resizing Message Input -->
+        <textarea
+          id="messageInput"
+          rows="1"
+          placeholder="Type a message... (Ask 'send me a picture...' for auto image gen)"
+          oninput="autoResizeMessageInput(this)"
+          onkeydown="handleInputKey(event)"
+        ></textarea>
+
+        <!-- Send Button -->
+        <button class="btn btn-primary send-btn" id="sendBtn" onclick="sendMessage()">Send</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Unified Tabbed Settings Modal -->
+  <div id="settingsModal" class="modal-backdrop" onclick="onSettingsBackdropClick(event)">
+    <div class="modal unified-settings-modal">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span class="modal-title-icon">&#9881;</span>
+          <span>LunaChat Settings</span>
+        </div>
+        <button class="btn btn-sm" onclick="closeSettingsModal()">Close &times;</button>
+      </div>
+
+      <!-- Scrollable Touch-Friendly Tab Navigation -->
+      <nav class="settings-tabs-nav" role="tablist">
+        <button type="button" class="settings-tab-btn active" data-tab="profile" onclick="switchSettingsTab('profile')">
+          User Profile
+        </button>
+        <button type="button" class="settings-tab-btn" data-tab="thinking" onclick="switchSettingsTab('thinking')">
+          Thinking &amp; Prefix
+        </button>
+        <button type="button" class="settings-tab-btn" data-tab="llm" onclick="switchSettingsTab('llm')">
+          LLM &amp; Context
+        </button>
+        <button type="button" class="settings-tab-btn" data-tab="comfy" onclick="switchSettingsTab('comfy')">
+          ComfyUI &amp; Workflows
+        </button>
+        <button type="button" class="settings-tab-btn" data-tab="prompts" onclick="switchSettingsTab('prompts')">
+          Image Prompts
+        </button>
+        <button type="button" class="settings-tab-btn" data-tab="mcp" onclick="switchSettingsTab('mcp')">
+          MCP Servers
+        </button>
+      </nav>
+
+      <!-- Tab Panels Container -->
+      <div class="modal-body settings-tab-panels">
+
+        <!-- TAB 1: USER PROFILE -->
+        <section id="tabPanel_profile" class="settings-tab-panel active">
+          <div class="panel-intro">
+            Your profile is included in the instructions sent to the model.
+          </div>
+          <div>
+            <label class="field-label">Your Display Name (<code>{{user}}</code>)</label>
+            <input type="text" id="cfgUserName" placeholder="User" />
+          </div>
+          <div>
+            <label class="field-label">About you</label>
+            <textarea id="cfgUserDesc" rows="6" placeholder="Share preferences or background that would help the assistant."></textarea>
+          </div>
+        </section>
+
+        <!-- TAB 3: THINKING & PREFIX CONFIG -->
+        <section id="tabPanel_thinking" class="settings-tab-panel">
+          <div class="thinking-controls-bar">
+            <label class="check-row">
+              <input type="checkbox" id="thinkToggle" checked onchange="saveThinkingConfig()" />
+              <span>Enable Model Thinking</span>
+            </label>
+            <label class="check-row" title="When checked, thinking blocks from earlier messages are not sent back in the model's prompt context">
+              <input type="checkbox" id="drawerExcludePastThinking" checked onchange="onExcludePastThinkingToggled(this.checked)" />
+              <span>Exclude Past Thinking from Context</span>
+            </label>
+            <div class="adapter-select-group">
+              <label class="field-label" style="margin:0;">Adapter:</label>
+              <select id="adapterSelect" onchange="onAdapterChanged()"></select>
+            </div>
+          </div>
+
+          <div class="thinking-grid">
+            <div class="thinking-inputs-col">
+              <div>
+                <label class="field-label">User-Defined System Prompt:</label>
+                <textarea id="systemPromptInput" class="mono" rows="3" placeholder="Optional global system instructions (e.g., Keep answers concise...)" oninput="saveThinkingConfig()"></textarea>
+              </div>
+              <div>
+                <label class="field-label">Assistant Generation / Thought Start Tag:</label>
+                <textarea id="assistantGenInput" class="mono" rows="2" placeholder="&lt;|turn&gt;model&#10;&lt;|channel&gt;thought" oninput="saveThinkingConfig()"></textarea>
+              </div>
+              <div>
+                <label class="field-label">Custom Thinking Prefix (injected inside model's thought block):</label>
+                <textarea id="customThinkPrefixInput" class="mono" rows="3" placeholder="Act as a crazy professor&#10;Begin Thinking Process:" oninput="saveThinkingConfig()"></textarea>
+              </div>
+            </div>
+            <div class="thinking-preview-col">
+              <label class="field-label">Live Prompt Turn Preview:</label>
+              <pre id="turnPreviewBox" class="preview-box mono"></pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: LLM & CONTEXT -->
+        <section id="tabPanel_llm" class="settings-tab-panel">
+          <div class="section-header">Local LLM Connection (KoboldCpp / llama.cpp / OpenAI-compatible)</div>
+          <div class="form-row">
+            <div>
+              <label class="field-label">LLM Server Base URL</label>
+              <input type="text" id="cfgLlmUrl" placeholder="http://127.0.0.1:5001 or http://127.0.0.1:8080" />
+            </div>
+            <div>
+              <label class="field-label">API Mode</label>
+              <select id="cfgLlmMode">
+                <option value="auto">Auto (/v1/chat/completions + Raw Prefix)</option>
+                <option value="chat">OpenAI /v1/chat/completions</option>
+                <option value="completions">Raw Adapter /v1/completions (Exact Prefix)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div>
+              <label class="field-label">Temperature</label>
+              <input type="number" step="0.05" id="cfgTemp" value="0.7" />
+            </div>
+            <div>
+              <label class="field-label">Max Tokens</label>
+              <input type="number" id="cfgMaxTokens" value="1024" />
+            </div>
+          </div>
+
+          <div class="section-header" style="margin-top:8px;">Context &amp; Tool-Call Behavior</div>
+          <div class="checkbox-stack">
+            <label class="check-row">
+              <input type="checkbox" id="cfgAutoImageTool" checked />
+              <span>Enable Automatic LLM Tool-Call Image Generation (e.g. "send me a picture of you in a top hat")</span>
+            </label>
+            <label class="check-row">
+              <input type="checkbox" id="cfgTruncateImgContext" checked />
+              <span>Truncate image prompts &amp; manual image-generation turns from model context (keeps images in chat)</span>
+            </label>
+            <label class="check-row">
+              <input type="checkbox" id="cfgExcludePastThinking" checked onchange="onExcludePastThinkingToggled(this.checked)" />
+              <span>Do not include thinking from past messages in model context</span>
+            </label>
+          </div>
+        </section>
+
+        <!-- TAB 5: COMFYUI & WORKFLOWS -->
+        <section id="tabPanel_comfy" class="settings-tab-panel">
+          <div class="section-header">ComfyUI Server &amp; Output Dimensions</div>
+          <div class="form-row">
+            <div>
+              <label class="field-label">ComfyUI Server URL</label>
+              <input type="text" id="cfgComfyUrl" placeholder="http://127.0.0.1:8188" />
+            </div>
+            <div class="form-row">
+              <div>
+                <label class="field-label">Width</label>
+                <input type="number" id="cfgImgW" value="512" />
+              </div>
+              <div>
+                <label class="field-label">Height</label>
+                <input type="number" id="cfgImgH" value="768" />
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="field-label">Default Negative Prompt (<code>{{negative_prompt}}</code> / <code>%negative_prompt%</code>)</label>
+            <textarea id="cfgNegPrompt" rows="2"></textarea>
+          </div>
+
+          <div class="workflows-block">
+            <div class="workflows-header">
+              <label class="field-label" style="margin:0;">
+                Loaded ComfyUI API Workflows (Use <code>{{prompt}}</code>, <code>{{negative_prompt}}</code>, <code>{{seed}}</code>)
+              </label>
+              <label class="btn btn-sm btn-primary" style="cursor:pointer;">
+                + Upload Workflow (.json)
+                <input type="file" accept=".json" hidden onchange="uploadComfyWorkflow(event)" />
+              </label>
+            </div>
+            <div id="workflowsList" class="workflows-list"></div>
+          </div>
+        </section>
+
+        <!-- TAB 6: IMAGE PROMPT TEMPLATES -->
+        <section id="tabPanel_prompts" class="settings-tab-panel">
+          <div class="panel-intro">
+            Available placeholders: <code>{{context}}</code>, <code>{{request}}</code>
+          </div>
+          <div>
+            <label class="field-label">System Instruction for LLM Image Prompt Generator</label>
+            <textarea id="cfgImgPromptSystem" rows="2"></textarea>
+          </div>
+          <div class="form-row">
+            <div>
+              <label class="field-label">Chat scene prompt template</label>
+              <textarea id="cfgCaseContext" rows="3"></textarea>
+            </div>
+            <div>
+              <label class="field-label">Custom image request template</label>
+              <textarea id="cfgCaseCustom" rows="3"></textarea>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 7: MCP SERVERS (INTERNAL & EXTERNAL) -->
+        <section id="tabPanel_mcp" class="settings-tab-panel">
+          <div class="panel-intro">
+            Built-in tools work in chat. Client access to <code>/mcp</code> requires a bearer token set through <code>LUNACHAT_MCP_TOKEN</code>. Select external tools to make them available in chat. Each external call and MCP image request also needs one-time approval within 90 seconds.
+          </div>
+
+          <!-- Internal MCP Server Block -->
+          <div class="mcp-card">
+            <div class="mcp-card-header">
+              <div>
+                <strong>Internal MCP Server</strong>
+                <span class="badge" style="margin-left:8px;">Built-in (/mcp)</span>
+              </div>
+              <label class="check-row" style="margin:0;">
+                <input type="checkbox" id="mcpInternalEnabled" checked onchange="saveInternalMcpConfig()" />
+                <span>Enable Internal MCP</span>
+              </label>
+            </div>
+
+            <div class="mcp-internal-tools-grid">
+              <label class="mcp-tool-toggle-card">
+                <input type="checkbox" id="mcpToolImageGen" checked onchange="saveInternalMcpConfig()" />
+                <div class="mcp-tool-meta">
+                  <strong>Image Generation (<code>generate_image</code>)</strong>
+                  <small>Generates images via ComfyUI</small>
+                </div>
+              </label>
+
+              <label class="mcp-tool-toggle-card">
+                <input type="checkbox" id="mcpToolWebSearch" checked onchange="saveInternalMcpConfig()" />
+                <div class="mcp-tool-meta">
+                  <strong>Web Search (<code>web_search</code>)</strong>
+                  <small>Live DuckDuckGo &amp; custom search engine lookup</small>
+                </div>
+              </label>
+
+              <label class="mcp-tool-toggle-card">
+                <input type="checkbox" id="mcpToolMath" checked onchange="saveInternalMcpConfig()" />
+                <div class="mcp-tool-meta">
+                  <strong>Math &amp; Algebra (<code>math_calculate</code>)</strong>
+                  <small>Safe AST evaluator for algebra, trig, stats &amp; formulas</small>
+                </div>
+              </label>
+            </div>
+
+            <div class="form-row" style="margin-top:8px;">
+              <div>
+                <label class="field-label">Web Search Provider</label>
+                <select id="mcpSearchProvider" onchange="saveInternalMcpConfig()">
+                  <option value="duckduckgo">DuckDuckGo (Keyless Default)</option>
+                  <option value="brave">Brave Search</option>
+                  <option value="wikipedia">Wikipedia</option>
+                  <option value="searxng">Custom / SearXNG URL</option>
+                  <option value="google">Google (via DuckDuckGo / Custom)</option>
+                  <option value="bing">Bing (via DuckDuckGo / Custom)</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label">Safe Search Level</label>
+                <select id="mcpSafeSearch" onchange="saveInternalMcpConfig()">
+                  <option value="off">Off (Uncensored)</option>
+                  <option value="moderate">Moderate (Default)</option>
+                  <option value="strict">Strict</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row" style="margin-top:4px; align-items:flex-end;">
+              <div>
+                <label class="field-label">Optional Custom Web Search Engine URL (Leave blank for keyless provider)</label>
+                <input type="text" id="mcpCustomSearchUrl" placeholder="e.g. http://127.0.0.1:8888/search?q={{query}}&amp;safesearch={{safesearch}}&amp;format=json" onchange="saveInternalMcpConfig()" />
+              </div>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <select id="mcpQuickTestTool" style="width:165px;">
+                  <option value="math_calculate">Test: Math</option>
+                  <option value="web_search">Test: Web Search</option>
+                  <option value="generate_image">Test: Image Gen</option>
+                </select>
+                <input type="text" id="mcpQuickTestInput" placeholder="sqrt(144) + 2^5" style="flex:1;" />
+                <button type="button" class="btn btn-sm btn-primary" id="btnRunMcpTest" onclick="runMcpQuickTest()">Run</button>
+              </div>
+            </div>
+            <pre id="mcpTestResultBox" class="preview-box mono" style="display:none; min-height:60px; max-height:140px; margin-top:6px;"></pre>
+          </div>
+
+          <!-- Connect External MCP Server Block -->
+          <div class="mcp-card">
+            <div class="mcp-card-header">
+              <strong>Connect External MCP Server (IP Address or JSON)</strong>
+            </div>
+
+            <div class="form-row">
+              <!-- Option A: Connect via IP / URL -->
+              <div class="mcp-connect-box">
+                <div class="section-header" style="margin-bottom:6px;">Option 1: Connect via IP Address / URL</div>
+                <div>
+                  <label class="field-label">Server Name (Optional)</label>
+                  <input type="text" id="mcpExtNameInput" placeholder="e.g. Home Server MCP" />
+                </div>
+                <div>
+                  <label class="field-label">IP Address:Port or MCP Endpoint URL *</label>
+                  <input type="text" id="mcpExtIpInput" placeholder="e.g. 192.168.1.50:8001 or http://127.0.0.1:3000/mcp" />
+                </div>
+                <button type="button" class="btn btn-sm btn-primary" id="btnConnectMcpIp" onclick="connectExternalMcpByIp()" style="align-self:flex-start; margin-top:4px;">
+                  + Connect IP / URL
+                </button>
+              </div>
+
+              <!-- Option B: Connect via JSON Config -->
+              <div class="mcp-connect-box">
+                <div class="section-header" style="margin-bottom:6px;">
+                  <span>Option 2: Connect via JSON Config</span>
+                  <label class="btn btn-xs" style="cursor:pointer;">
+                    Upload .json
+                    <input type="file" accept=".json" hidden onchange="uploadExternalMcpJsonFile(event)" />
+                  </label>
+                </div>
+                <textarea
+                  id="mcpExtJsonInput"
+                  class="mono"
+                  rows="4"
+                  placeholder='{"mcpServers": {"my-server": {"url": "http://127.0.0.1:8001/mcp"}}}'
+                ></textarea>
+                <button type="button" class="btn btn-sm btn-primary" id="btnConnectMcpJson" onclick="connectExternalMcpByJson()" style="align-self:flex-start; margin-top:4px;">
+                  + Import JSON Config
+                </button>
+              </div>
+            </div>
+
+            <!-- Connected External Servers List -->
+            <div style="margin-top:10px;">
+              <div class="section-header">Connected External MCP Servers</div>
+              <div id="externalMcpServersList" class="workflows-list"></div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- Unified Modal Footer -->
+      <div class="modal-footer">
+        <span id="settingsSaveStatus" class="settings-save-status"></span>
+        <div class="modal-footer-actions">
+          <button type="button" class="btn" onclick="closeSettingsModal()">Cancel</button>
+          <button type="button" class="btn btn-primary" id="saveAllSettingsBtn" onclick="saveUnifiedSettings()">Save Changes</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Image Viewer Window -->
+  <div id="floatingImageWindow" class="floating-image-window">
+    <div id="floatingImageHeader" class="floating-window-header">
+      <span id="floatingImageTitle" class="floating-window-title">Image Preview</span>
+      <div class="floating-header-actions">
+        <button id="floatingRegenBtn" class="btn btn-xs btn-primary" onclick="regenerateSamePromptFromViewer()" style="display:none;" title="Generate another image in ComfyUI with the exact same prompt without querying the LLM">
+          + Generate Another
+        </button>
+        <button class="btn btn-xs" onclick="closeFloatingImage()">Close &times;</button>
+      </div>
+    </div>
+    <div class="floating-window-body">
+      <img id="floatingImageEl" src="" alt="Preview" />
+      <div id="floatingSlideBar" class="floating-slide-bar" style="display:none;">
+        <button class="slide-nav-btn" onclick="stepFloatingSlide(-1)">&larr; Prev</button>
+        <span id="floatingSlideCounter" class="slide-counter">1 / 1</span>
+        <button class="slide-nav-btn" onclick="stepFloatingSlide(1)">Next &rarr;</button>
+      </div>
+      <div id="floatingImageCaption" class="floating-window-caption"></div>
+    </div>
+  </div>
+
+  <dialog id="mcpApproval" aria-labelledby="approvalTitle">
+    <form method="dialog">
+      <h3 id="approvalTitle">Allow this action once?</h3>
+      <p id="approvalSummary"></p>
+      <pre id="approvalDetails"></pre>
+      <p>Only approve requests you recognize. Local commands run with your account permissions.</p>
+      <button class="btn" value="deny" autofocus>Deny</button>
+      <button class="btn btn-primary" value="allow">Allow once</button>
+    </form>
+  </dialog>
+  <script src="/static/app.js"></script>
+</body>
+</html>
