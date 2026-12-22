@@ -74,6 +74,7 @@ DEFAULT_COMFY_WORKFLOW = {
 
 
 class App:
+    # Default application class for LunaChat, managing database and workflows.
     def __init__(self):
         self.name = "LunaChat"
         self.DB = "LunaChatDB.db"
@@ -177,6 +178,7 @@ class App:
         return f"User {username} created successfully."
 
     def create_Default_User(self) -> int:
+        """Create a default user if none exists and return the user ID."""
         existing = self.DB_Connector.fetch_one("SELECT id FROM Users ORDER BY is_default DESC, id LIMIT 1")
         if existing:
             return existing[0]
@@ -251,5 +253,6 @@ class App:
 
 
 if __name__ == "__main__":
+    """MAIN FUNCTION!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"""
     app = App()
     app.run(host=os.getenv("LUNACHAT_HOST", "127.0.0.1"))

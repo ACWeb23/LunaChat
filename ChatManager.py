@@ -96,7 +96,14 @@ class ChatManager:
         shot_type: str = "custom",
         context: Optional[dict[str, Any]] = None
     ) -> dict[str, Any]:
-        """Callback used by MCPManager's `generate_image` tool to render an image via ComfyUI."""
+        """Callback used by MCPManager's `generate_image` tool to render an image via ComfyUI.
+        Args:
+            scene_description (str): The description of the scene or image to generate.
+            shot_type (str): The type of shot, either "scene" or "custom".
+            context (Optional[dict[str, Any]]): Optional context containing recent messages.
+        Returns:
+            dict[str, Any]: The generated image data.
+        """
         ctx = context or {}
         recent_messages = ctx.get("messages")
 
@@ -115,6 +122,7 @@ class ChatManager:
     # Configuration persistence
     # ------------------------------------------------------------------
     def _load_persisted_config(self):
+        """Load persisted configuration from config.json if it exists."""
         if not self.config_path.is_file():
             return
         try:
@@ -166,10 +174,12 @@ class ChatManager:
             print(f"Warning: could not load config.json: {err}")
 
     def save_persisted_config(self):
+        """Persist the current configuration to config.json."""
         with self._lock:
             self._write_config()
 
     def _write_config(self):
+        """Write the current configuration to config.json."""
         mcp_exported = self.mcp_manager.export_for_config()
         cfg = {
             "llm_base_url": self.llm_base_url,
@@ -208,12 +218,22 @@ class ChatManager:
         user_name: str = "User",
         user_description: str = ""
     ) -> str:
-        """Build a live preview including the user-defined system prompt, user profile, and user/model turn."""
+        """Build a live preview including the user-defined system prompt, user profile, and user/model turn.
+        Args:
+            user_name (str): The name of the user.
+            user_description (str): A description of the user.
+        Returns:
+            str: The live preview string.
+        """
         instructions = self.build_system_prompt(user_name, user_description)
         sys_block = f"{self.System_Start}{instructions}{self.System_End}"
         return sys_block + self.Format_Message("What is the water formula?", think=self.think)
 
     def get_config(self) -> dict[str, Any]:
+        """Return the current configuration as a dictionary.
+        Returns:
+            dict[str, Any]: The current configuration.
+        """
         return {
             "llm_base_url": self.llm_base_url,
             "llm_api_mode": self.llm_api_mode,
@@ -254,7 +274,10 @@ class ChatManager:
         return sorted([f.name for f in adapters_dir.glob("*.json")])
 
     def Load_Adaptor(self, FileName: str = "Gemma-4-Thinking.json"):
-        """Load a chat format adaptor from a JSON file."""
+        """Load a chat format adaptor from a JSON file.
+        Args:
+            FileName (str): The name of the JSON file containing the adaptor configuration.
+        """
         self.active_adapter_name = FileName
         adaptor_path = os.path.join("Adapters", FileName)
 
@@ -327,6 +350,8 @@ class ChatManager:
         Can be either the custom lines after `<|channel>thought` (e.g.
         'Act as a crazy professor\\nBegin Thinking Process:') or a full prefix
         including `<|turn>model`.
+        ARGS:
+            prefix (str): The custom thinking prefix or instruction block.
         """
         cleaned = prefix.strip("\r")
         if cleaned.startswith("<|turn>") or cleaned.startswith("<|im_start|>") or cleaned.startswith("<｜"):
@@ -351,6 +376,13 @@ class ChatManager:
         <|channel>thought
         Act as a crazy professor
         Begin Thinking Process:
+
+        Args:
+            message (str): The user's message.
+            think (bool): Whether to include thinking instructions.
+
+        Returns:
+            str: The formatted message. 
         """
         user_message = (
             self.User_Start
@@ -366,7 +398,13 @@ class ChatManager:
         return user_message + assistant_prefix
 
     def Format_System_Message(self, message: str, user_profile: str = "") -> str:
-        """Format a system message with optional user profile following the system prompt."""
+        """Format a system message with optional user profile following the system prompt.
+        Args:
+            message (str): The system message content.
+            user_profile (str): Optional user profile description.
+        Returns:
+            str: The formatted system message.
+        """
         sys_parts: list[str] = []
         if self.SYSTEMPROMPT:
             sys_parts.append(self.SYSTEMPROMPT)
@@ -381,7 +419,13 @@ class ChatManager:
         )
 
     def Format_Assistant_Message(self, message: str, end: bool = True) -> str:
-        """Format a completed assistant message."""
+        """Format a completed assistant message.
+        Args:
+            message (str): The assistant's message.
+            end (bool): Whether to include the assistant end token.
+        Returns:
+            str: The formatted assistant message.
+        """
         result = self.Assistant_Start + message
 
         if end:
@@ -393,6 +437,11 @@ class ChatManager:
         """
         Resize an image to fit within 1024x1024 pixels and
         return the formatted message with a base64-encoded PNG.
+        Args:
+            image_path (str): The path to the image file.
+            message (str): The message to format.
+        Returns:
+            str: The formatted message with the image.
         """
         b64 = self.encode_image_base64(image_path)
         if not b64:
@@ -403,7 +452,12 @@ class ChatManager:
 
     @staticmethod
     def encode_image_base64(image_path: str) -> str:
-        """Resize image within 1024x1024 and return raw base64 PNG string."""
+        """Resize image within 1024x1024 and return raw base64 PNG string.
+        Args:
+            image_path (str): The path to the image file.
+        Returns:
+            str: The base64-encoded PNG string.
+        """
         try:
             with Image.open(image_path) as img:
                 img.thumbnail((1024, 1024))
@@ -432,6 +486,13 @@ class ChatManager:
         - Gemma 4 channel tags: <|channel>thought ... <channel|>
         - DeepSeek / Qwen / Standard tags: <think> ... </think> or <thought> ... </thought>
         - Prefilled thinking blocks where the prompt already opened the thought tag.
+
+        ARGS:
+            raw_text (str): The raw text from the LLM.
+            reasoning_field (str): The reasoning field content.
+            prefilled_prefix (str): The prefilled prefix content.
+        Returns:
+            tuple[str, str]: A tuple containing the thinking parts and the visible content.
         """
         text = raw_text or ""
         thinking_parts: list[str] = []
@@ -519,6 +580,13 @@ class ChatManager:
     # ------------------------------------------------------------------
     @staticmethod
     def _replace_macros(text: str, user_name: str) -> str:
+        """Replace macros in the text with user-specific values.
+        Args:
+            text (str): The text containing macros.
+            user_name (str): The user's name.
+        Returns:
+            str: The text with macros replaced.
+        """
         if not text:
             return ""
         return re.sub(r"\{\{user\}\}", lambda _: user_name, text, flags=re.IGNORECASE)
@@ -528,6 +596,13 @@ class ChatManager:
         user_name: str = "User",
         user_description: str = ""
     ) -> str:
+        """Build the system prompt including user profile and available tools.
+        Args:
+            user_name (str): The user's name.
+            user_description (str): The user's description.
+        Returns:
+            str: The formatted system prompt.
+        """
         instructions = self.SYSTEMPROMPT.strip() or "You are a helpful assistant."
         parts = [self._replace_macros(instructions, user_name)]
         clean_user_desc = self._replace_macros(user_description.strip(), user_name)
@@ -569,6 +644,16 @@ class ChatManager:
         user_name: str = "User",
         user_description: str = ""
     ) -> dict[str, Any]:
+        """Create a new chat session for the specified user.
+        Args:
+            user_id (int): The ID of the user.
+            user_name (str): The name of the user.
+            user_description (str): The description of the user.
+        Returns:
+            dict[str, Any]: The chat session data.
+        Raises:
+            ValueError: If the provided user_id does not match the current user_id.
+        """
         if self.user_id is not None and user_id != self.user_id:
             raise ValueError("Invalid chat owner")
         messages = [{"role": "system", "content": self.build_system_prompt(user_name, user_description)}]
@@ -601,13 +686,23 @@ class ChatManager:
         return chat_payload
 
     def _write_chat_file(self, file_path: str, payload: dict[str, Any]):
+        """Write the chat session payload to a JSON file, ensuring thread safety.
+        Args:
+            file_path (str): The path to the chat file.
+            payload (dict[str, Any]): The chat session data to write.
+        """
         with self._lock:
             Path(file_path).parent.mkdir(parents=True, exist_ok=True)
             with open(file_path, "w", encoding="utf-8") as f:
                 json.dump(payload, f, indent=2, ensure_ascii=False)
 
     def load_chat_session(self, chat_id: int) -> Optional[dict[str, Any]]:
-        """Load a chat session and its messages by ChatID."""
+        """Load a chat session and its messages by ChatID.
+        Args:
+            chat_id (int): The ID of the chat session to load.
+        Returns:
+            Optional[dict[str, Any]]: The loaded chat session data or None if not found.
+        """
         with self._lock:
             record = self.DB_Connector.fetch_one_dict(
                 """
@@ -636,7 +731,7 @@ class ChatManager:
             record["messages"] = messages
             self.chat_history = messages
             return record
-
+## Continue Adding Comments From Here
     def save_chat_session(self, chat_id: int, messages: list[dict[str, Any]], title: Optional[str] = None):
         """Save updated messages to the chat file and update timestamp in SQLite."""
         with self._lock:
